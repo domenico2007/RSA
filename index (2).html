@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RSA - Firma Digitale</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #f4f7fb, #e0e7ff);
+      color: #333;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      color: #2563eb;
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 1.8rem;
+    }
+
+    .stile {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+      padding: 30px 40px;
+      margin: 25px 0;
+      width: 85%;
+      max-width: 750px;
+      transition: transform 0.2s ease;
+    }
+
+    .stile:hover {
+      transform: scale(1.01);
+    }
+
+    button {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 30px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+      margin: 15px auto;
+      display: block;
+    }
+
+    button:hover {
+      background-color: #1e40af;
+      transform: scale(1.03);
+    }
+
+    input, textarea, output {
+      display: block;
+      width: 90%;
+      max-width: 450px;
+      padding: 10px 15px;
+      font-size: 16px;
+      margin: 10px auto 20px auto;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-family: "Courier New", monospace;
+      background-color: #f9fafb;
+    }
+
+    #p, #q, #N, #V, #Npub, #Npriv, #messaggioOriginale,
+    #impronta, #firmaDigitale, #hushRicalcolato,
+    #hushDecriptato, #firmaValida, #messaggioRicevuto,
+    #messaggio, #firmaRicevuta {
+      background-color: #f8fafc;
+      border-left: 4px solid #2563eb;
+      padding: 10px 15px;
+      margin: 8px 0;
+      border-radius: 6px;
+      word-wrap: break-word;
+    }
+
+    @media (max-width: 600px) {
+      .stile {
+        width: 95%;
+        padding: 20px;
+      }
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="stile">
+    <h1>GENERAZIONE CHIAVI RSA</h1>
+    <button onclick="generaChiavi()">Genera chiavi RSA</button>
+    <div id="p">p = </div>
+    <div id="q">q = </div>
+    <div id="N">N = </div>
+    <div id="V">V = </div>
+    <div id="Npub">chiave pubblica (Npub, N): </div>
+    <div id="Npriv">chiave privata (Npriv, N): </div>
+  </div>
+
+  <div class="stile">
+    <h1>FIRMA DEL MESSAGGIO</h1>
+    <h2>Messaggio da firmare</h2>
+    <input id="messaggio" placeholder="Scrivi qui il messaggio...">
+    <button onclick="firmaMessaggio()">Firma il messaggio</button>
+    <div id="messaggioOriginale">messaggio originale = </div>
+    <div id="impronta">impronta = </div>
+    <div id="firmaDigitale">firma digitale = </div>
+  </div>
+
+  <div class="stile">
+    <h1>VERIFICA DELLA FIRMA</h1>
+    <h2>Messaggio ricevuto</h2>
+    <textarea id="messaggioRicevuto" rows="3" placeholder="Incolla il messaggio ricevuto..."></textarea>
+    <h2>Firma ricevuta</h2>
+    <output id="firmaRicevuta"></output>
+    <button onclick="verificaFirma()">Verifica firma</button>
+    <div id="hushRicalcolato">hush ricalcolato = </div>
+    <div id="hushDecriptato">hush decriptato dalla firma = </div>
+    <div id="firmaValida">validità = </div>
+  </div>
+
+  <script>
+    let Npriv = 0, Npub = 0, N = 0, firma;
+
+    function generaChiavi() {
+      let primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101,
+        103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227,
+        229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359,
+        367, 373, 379, 383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499,
+        503, 509, 521, 523, 541, 547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647,
+        653, 659, 661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809, 811,
+        821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929, 937, 941, 947, 953, 967, 971,
+        977, 983, 991, 997];
+
+      let indice = Math.floor(Math.random() * primes.length);
+      let indice2 = Math.floor(Math.random() * primes.length);
+      let p = primes[indice];
+      let q = primes[indice2];
+      N = p * q;
+      let V = (p - 1) * (q - 1);
+
+      document.getElementById("p").innerText = "p = " + p;
+      document.getElementById("q").innerText = "q = " + q;
+      document.getElementById("N").innerText = "N = " + N;
+      document.getElementById("V").innerText = "V = " + V;
+
+      let i = 1, continua = true;
+      while (continua) {
+        if (V % i === 1) {
+          Npriv = i;
+          continua = false;
+        } else i++;
+      }
+
+      continua = true;
+      i = 1;
+      while (continua) {
+        if ((Npriv * i) % V === 1) {
+          Npub = i;
+          continua = false;
+        } else i++;
+      }
+
+      document.getElementById("Npub").innerText = "Chiave pubblica (Npub, N): " + (Npub + ", " + N);
+      document.getElementById("Npriv").innerText = "Chiave privata (Npriv, N): " + (Npriv + ", " + N);
+    }
+
+    function firmaMessaggio() {
+      let h1 = 2, h2 = 1;
+      let messaggio = document.getElementById("messaggio").value;
+
+      for (let i = 0; i < messaggio.length; i++) {
+        let c = messaggio.charCodeAt(i);
+        h1 = (h1 * 31 * c) % 1000000;
+        h2 = (h2 * 156 * c) % 1000000;
+      }
+
+      let impronta = (h1 ^ h2) % 10000;
+      let BigImpronta = BigInt(impronta);
+      let BigNpriv = BigInt(Npriv);
+      let BigN = BigInt(N);
+
+      firma = (BigImpronta ** BigNpriv) % BigN;
+
+      document.getElementById("messaggioOriginale").innerText = "messaggio originale = " + messaggio;
+      document.getElementById("impronta").innerText = "impronta = " + impronta;
+      document.getElementById("firmaDigitale").innerText = "firma digitale = " + firma;
+      document.getElementById("messaggioRicevuto").value = messaggio;
+      document.getElementById("firmaRicevuta").innerText = firma;
+    }
+
+    function verificaFirma() {
+      let messaggioRicevuto = document.getElementById("messaggioRicevuto").value;
+      let h1 = 2, h2 = 1;
+
+      for (let i = 0; i < messaggioRicevuto.length; i++) {
+        let c = messaggioRicevuto.charCodeAt(i);
+        h1 = (h1 * 31 * c) % 1000000;
+        h2 = (h2 * 156 * c) % 1000000;
+      }
+
+      let impronta = (h1 ^ h2) % 10000;
+      let BigN = BigInt(N);
+      let BigNpub = BigInt(Npub);
+      let mc = (firma ** BigNpub) % BigN;
+
+      document.getElementById("hushRicalcolato").innerText = "hush ricalcolato = " + impronta;
+      document.getElementById("hushDecriptato").innerText = "hush decriptato dalla firma = " + mc;
+
+      if (impronta == mc) {
+        document.getElementById("firmaValida").innerText = "Firma valida: il messaggio è autenticato e integro.";
+      } else {
+        document.getElementById("firmaValida").innerText = "Firma NON valida: messaggio o firma alterati.";
+      }
+    }
+  </script>
+
+</body>
+</html>
